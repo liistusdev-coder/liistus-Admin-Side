@@ -1,0 +1,255 @@
+@font-face {
+  font-family: "Uncut Sans";
+  src: url("./assets/fonts/Uncut-Sans-Regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Uncut Sans";
+  src: url("./assets/fonts/Uncut-Sans-Medium.woff") format("woff");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Uncut Sans";
+  src: url("./assets/fonts/Uncut-Sans-Semibold.woff") format("woff");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Uncut Sans";
+  src: url("./assets/fonts/Uncut-Sans-Bold.woff") format("woff");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Uncut Sans";
+  src: url("./assets/fonts/Uncut-Sans-RegularOblique.woff") format("woff");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Uncut Sans";
+  src: url("./assets/fonts/Uncut-Sans-SemiboldOblique.woff") format("woff");
+  font-weight: 600;
+  font-style: italic;
+  font-display: swap;
+}
+
+@import 'tailwindcss';
+
+@theme {
+  /* Text colors - defining these makes text-white and text-black work */
+  --color-text-white: #ffffff;
+  --color-text-black: #000000;
+
+  --color-primary-50: #f7f7fb;
+  --color-primary-75: #eceaf9;
+  --color-primary-100: #d3cff2;
+  --color-primary-200: #ada6e6;
+  --color-primary-300: #6355cf;
+  --color-primary-400: #4130c5;
+  --color-primary-500: #312494;
+  --color-primary-600: #241a6c;
+  --color-primary-700: #171145;
+  --color-primary-800: #100c31;
+  --color-primary-900: #070516;
+  --color-primary: #4130c5;
+
+  --color-secondary-50: #fdfefd;
+  --color-secondary-75: #f9fcf6;
+  --color-secondary-100: #e7f2de;
+  --color-secondary-200: #b7d89c;
+  --color-secondary-300: #94c56c;
+  --color-secondary-400: #60a824;
+  --color-secondary-500: #579921;
+  --color-secondary-600: #467b1a;
+  --color-secondary-700: #223b0d;
+  --color-secondary-800: #182a09;
+  --color-secondary-900: #0b1204;
+  --color-secondary: #60a824;
+
+  --color-success-50: #e7f6ec;
+  --color-success-75: #b5e3c4;
+  --color-success-100: #91d6a8;
+  --color-success-200: #5fc381;
+  --color-success-300: #40b869;
+  --color-success-400: #0f973d;
+  --color-success-500: #088633;
+  --color-success-600: #04772b;
+  --color-success-700: #035920;
+  --color-success-800: #013d15;
+  --color-success-900: #001f0a;
+  --color-success: #0f973d;
+
+  --color-warning-50: #fef6e7;
+  --color-warning-75: #fbe2b7;
+  --color-warning-100: #f7d394;
+  --color-warning-200: #f7c164;
+  --color-warning-300: #f5b546;
+  --color-warning-400: #f3a218;
+  --color-warning-500: #ad710a;
+  --color-warning-600: #895805;
+  --color-warning-700: #5a3902;
+  --color-warning-800: #3d2601;
+  --color-warning-900: #1f1300;
+  --color-warning: #f3a218;
+
+  --color-error-50: #fbeae9;
+  --color-error-75: #f2bcba;
+  --color-error-100: #eb9b98;
+  --color-error-200: #e26e6a;
+  --color-error-300: #dd524d;
+  --color-error-400: #d42620;
+  --color-error-500: #c31913;
+  --color-error-600: #9a0e09;
+  --color-error-700: #770704;
+  --color-error-800: #470301;
+  --color-error-900: #290800;
+  --color-error: #d42620;
+
+  --color-gray-50: #f9fafb;
+  --color-gray-75: #f7f9fc;
+  --color-gray-100: #f0f2f5;
+  --color-gray-200: #e4e7ec;
+  --color-gray-300: #d0d5dd;
+  --color-gray-400: #98a2b3;
+  --color-gray-500: #667185;
+  --color-gray-600: #475367;
+  --color-gray-700: #344054;
+  --color-gray-800: #1d2739;
+  --color-gray-900: #101928;
+  --color-gray: #98a2b3;
+
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --font-sans: 'Uncut Sans', system-ui, sans-serif;
+
+  --font-weight-thin: 100;
+  --font-weight-extralight: 200;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
+}
+
+/* Typography Utilities */
+@layer utilities {
+  /* Display */
+  .tracking-tight-4
+  .text-display-xl {
+    font-size: 64px;
+    line-height: 74px;
+    letter-spacing: -0.04em;
+  }
+
+  .text-display-lg {
+    font-size: 56px;
+    line-height: 64px;
+    letter-spacing: -0.04em;
+  }
+
+  .text-display-sm {
+    font-size: 48px;
+    line-height: 55px;
+    letter-spacing: -0.04em;
+  }
+
+  /* Heading */
+  .text-h1 {
+    font-size: 40px;
+    line-height: 48px;
+    letter-spacing: -0.02em;
+  }
+
+  .text-h2 {
+    font-size: 36px;
+    line-height: 43px;
+    letter-spacing: -0.02em;
+  }
+
+  .text-h3 {
+    font-size: 32px;
+    line-height: 38px;
+    letter-spacing: -0.02em;
+  }
+
+  .text-h4 {
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.02em;
+  }
+
+  .text-h5 {
+    font-size: 24px;
+    line-height: 29px;
+    letter-spacing: -0.02em;
+  }
+
+  .text-h6 {
+    font-size: 20px;
+    line-height: 24px;
+    letter-spacing: -0.02em;
+  }
+
+  /* Paragraph */
+  .text-paragraph-xl {
+    font-size: 20px;
+    line-height: 30px;
+    letter-spacing: 0;
+  }
+
+  .text-paragraph-lg {
+    font-size: 18px;
+    line-height: 28px;
+    letter-spacing: 0;
+  }
+
+  .text-paragraph-md {
+    font-size: 16px;
+    line-height: 24px;
+    letter-spacing: 0;
+  }
+
+  .text-paragraph-sm {
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0;
+  }
+
+  .text-paragraph-xs {
+    font-size: 12px;
+    line-height: 18px;
+    letter-spacing: 0;
+  }
+
+  .text-caption-lg {
+    font-size: 14px;
+    line-height: 17px;
+    letter-spacing: 0;
+  }
+}
+
+:root {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-sans);
+}

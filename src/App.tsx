@@ -1,0 +1,35 @@
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { DashboardLayout } from "./components/layout/DashboardLayout";
+import { LandlordDashboard } from "./pages/dashboard/LandlordDashboard";
+
+const Page = ({ title }: { title: string }) => (
+  <div className="px-14 py-6 text-lg font-semibold">{title}</div>
+);
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Admin layout */}
+        <Route path="/admin" element={<DashboardLayout />}>
+          {/* Default /admin */}
+          <Route index element={<LandlordDashboard />} />
+
+          {/* Subnav pages */}
+          <Route path="listings" element={<Page title="Listings" />} />
+          <Route path="analytics" element={<Page title="Analytics" />} />
+          <Route path="transactions" element={<Page title="Transactions" />} />
+          <Route path="users" element={<Page title="User Management" />} />
+          <Route path="support" element={<Page title="Support" />} />
+          <Route path="announcement" element={<Page title="Announcement" />} />
+        </Route>
+
+        {/* Redirect root */}
+        <Route path="/" element={<Navigate to="/admin" replace />} />
+
+        {/* Redirect unknown routes */}
+        <Route path="*" element={<Navigate to="/admin" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
