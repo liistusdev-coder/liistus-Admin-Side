@@ -2,6 +2,7 @@ import React from "react";
 import listedIcon from "../../../components/icons/check-verified-03.svg";
 import usersIcon from "../../../components/icons/users-03.svg";
 import subscribersIcon from "../../../components/icons/diamond.svg";
+import { useDemoUiStore } from "../../../stores/demo-ui-store";
 
 type StatItem = {
   key: string;
@@ -9,6 +10,10 @@ type StatItem = {
   value: string;
   change: string;
   icon: string;
+};
+
+type StatsStripProps = {
+  stats?: StatItem[];
 };
 
 const DEFAULT_STATS: StatItem[] = [
@@ -35,8 +40,38 @@ const DEFAULT_STATS: StatItem[] = [
   },
 ];
 
-export const StatsStrip: React.FC<{ stats?: StatItem[] }> = ({ stats }) => {
-  const items = stats ?? DEFAULT_STATS;
+const EMPTY_STATS: StatItem[] = [
+  {
+    key: "listed",
+    label: "LISTED PROPERTIES",
+    value: "0",
+    change: "0%",
+    icon: listedIcon,
+  },
+  {
+    key: "users",
+    label: "USERS",
+    value: "0",
+    change: "0%",
+    icon: usersIcon,
+  },
+  {
+    key: "subscribers",
+    label: "SUBSCRIBERS",
+    value: "0",
+    change: "0%",
+    icon: subscribersIcon,
+  },
+];
+
+export const StatsStrip: React.FC<StatsStripProps> = ({ stats }) => {
+  const emptyStateMode = useDemoUiStore((state) => state.emptyStateMode);
+
+  const sourceItems = stats ?? DEFAULT_STATS;
+  const realDataIsEmpty = sourceItems.every((item) => item.value === "0");
+  const isEmpty = emptyStateMode ?? realDataIsEmpty;
+
+  const items = isEmpty ? EMPTY_STATS : sourceItems;
 
   return (
     <section className="w-full">
@@ -53,7 +88,6 @@ export const StatsStrip: React.FC<{ stats?: StatItem[] }> = ({ stats }) => {
                 justify-center
               "
             >
-
               {idx !== 0 && (
                 <div
                   className="

@@ -7,7 +7,7 @@ import { ActivityLog } from "./components/activity-log/ActivityLog";
 export const LandlordDashboard = () => {
   return (
     <div className="w-full">
-      
+
       {/* Shared page padding: matches Topbar */}
       <div className="px-4 sm:px-8 lg:px-14">
         <DashboardHeader

@@ -8,6 +8,8 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
+import emptyPerformanceIcon from "../../../components/icons/pp empty.svg";
+import { useDemoUiStore } from "../../../stores/demo-ui-store";
 
 type RangeKey = "12m" | "30d" | "7d" | "24h" | "custom";
 
@@ -89,11 +91,15 @@ const CustomTooltip = ({
 
 export const PlatformPerformanceCard: React.FC = () => {
   const [range, setRange] = useState<RangeKey>("12m");
+  const emptyStateMode = useDemoUiStore((state) => state.emptyStateMode);
 
   const data = useMemo(() => {
-    // For now: only 12m dummy data.
+    // Later this is where your backend data for the selected range will come from.
     return data12m;
   }, [range]);
+
+  const realDataIsEmpty = data.length === 0;
+  const isEmpty = emptyStateMode ?? realDataIsEmpty;
 
   const totalViews = useMemo(
     () => data.reduce((acc, d) => acc + d.views, 0),
@@ -146,7 +152,7 @@ export const PlatformPerformanceCard: React.FC = () => {
           <div className="text-left lg:text-right">
             <div className="flex items-start lg:justify-end gap-3">
               <div className="text-[40px] sm:text-[44px] leading-none font-semibold text-gray-900">
-                {formatCompact(totalViews)}+
+                {isEmpty ? "0" : `${formatCompact(totalViews)}+`}
               </div>
 
               <div className="pt-2">
@@ -172,129 +178,143 @@ export const PlatformPerformanceCard: React.FC = () => {
               </div>
             </div>
 
-            
-            <div className="mt-4 flex items-center gap-4 text-xs text-gray-600 lg:justify-end">
-              <div className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#2DB3E6]" />
-                Views
+            {!isEmpty && (
+              <div className="mt-4 flex items-center gap-4 text-xs text-gray-600 lg:justify-end">
+                <div className="inline-flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#2DB3E6]" />
+                  Views
+                </div>
+                <div className="inline-flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#3A2BCB]" />
+                  Transaction
+                </div>
               </div>
-              <div className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#3A2BCB]" />
-                Transaction
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
         {/* Chart */}
         <div className="px-4 sm:px-6 mt-6 min-w-0 w-full">
+          {isEmpty ? (
+            <div className="flex h-[320px] flex-col items-center justify-center">
+              <img
+                src={emptyPerformanceIcon}
+                alt="No performance yet"
+                className="h-28 w-28 object-contain"
+              />
+              <p className="mt-4 text-[16px] font-medium text-[#344054]">
+                No performance yet
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Pattern defs — outside the sized div so they don't affect layout */}
+              <svg width="0" height="0" style={{ position: "absolute" }}>
+                <defs>
+                  <pattern
+                    id="stripeViews"
+                    patternUnits="userSpaceOnUse"
+                    width="6"
+                    height="6"
+                    patternTransform="rotate(45)"
+                  >
+                    <rect width="6" height="6" fill="#2DB3E6" />
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="6"
+                      stroke="rgba(255,255,255,0.28)"
+                      strokeWidth="2"
+                    />
+                  </pattern>
 
-          {/* Pattern defs — outside the sized div so they don't affect layout */}
-          <svg width="0" height="0" style={{ position: "absolute" }}>
-            <defs>
-              <pattern
-                id="stripeViews"
-                patternUnits="userSpaceOnUse"
-                width="6"
-                height="6"
-                patternTransform="rotate(45)"
-              >
-                <rect width="6" height="6" fill="#2DB3E6" />
-                <line
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="6"
-                  stroke="rgba(255,255,255,0.28)"
-                  strokeWidth="2"
-                />
-              </pattern>
+                  <pattern
+                    id="stripeTx"
+                    patternUnits="userSpaceOnUse"
+                    width="6"
+                    height="6"
+                    patternTransform="rotate(45)"
+                  >
+                    <rect width="6" height="6" fill="#3A2BCB" />
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="6"
+                      stroke="rgba(255,255,255,0.28)"
+                      strokeWidth="2"
+                    />
+                  </pattern>
+                </defs>
+              </svg>
 
-              <pattern
-                id="stripeTx"
-                patternUnits="userSpaceOnUse"
-                width="6"
-                height="6"
-                patternTransform="rotate(45)"
-              >
-                <rect width="6" height="6" fill="#3A2BCB" />
-                <line
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="6"
-                  stroke="rgba(255,255,255,0.28)"
-                  strokeWidth="2"
-                />
-              </pattern>
-            </defs>
-          </svg>
+              {/* Sized container — only the chart lives here */}
+              <div className="w-full min-w-0">
+                <ResponsiveContainer width="100%" height={320} minWidth={0}>
+                  <BarChart data={data} barCategoryGap={20} barGap={0}>
+                    <CartesianGrid
+                      vertical={false}
+                      strokeDasharray="4 6"
+                      stroke="#EAECEF"
+                    />
 
-          {/* Sized container — only the chart lives here */}
-          <div className="w-full min-w-0">
-            <ResponsiveContainer width="100%" height={320} minWidth={0}>
-              <BarChart data={data} barCategoryGap={20} barGap={0}>
-                <CartesianGrid
-                  vertical={false}
-                  strokeDasharray="4 6"
-                  stroke="#EAECEF"
-                />
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 12, fill: "#667085" }}
+                    />
 
-                <XAxis
-                  dataKey="name"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 12, fill: "#667085" }}
-                />
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 12, fill: "#667085" }}
+                      tickFormatter={formatTick}
+                      domain={[0, "dataMax"]}
+                      tickCount={6}
+                    />
 
-                {/* Auto-scale Y */}
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 12, fill: "#667085" }}
-                  tickFormatter={formatTick}
-                  domain={[0, "dataMax"]}
-                  tickCount={6}
-                />
+                    <Tooltip
+                      content={<CustomTooltip />}
+                      cursor={{ fill: "rgba(16,24,40,0.04)" }}
+                    />
 
-                <Tooltip
-                  content={<CustomTooltip />}
-                  cursor={{ fill: "rgba(16,24,40,0.04)" }}
-                />
-
-                <Bar
-                  dataKey="views"
-                  fill="url(#stripeViews)"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="tx"
-                  fill="url(#stripeTx)"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-
-          </div>
+                    <Bar
+                      dataKey="views"
+                      fill="url(#stripeViews)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="tx"
+                      fill="url(#stripeTx)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 pb-6 pt-3 flex flex-col gap-4 md:flex-row md:items-center md:justify-between text-sm text-gray-700">
-          <div className="flex items-center gap-2">
-            <span>Today's traffic performance</span>
-            <span className="px-2 py-1 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-600">
-              12k+
-            </span>
-          </div>
+        {!isEmpty && (
+          <div className="px-4 sm:px-6 pb-6 pt-3 flex flex-col gap-4 md:flex-row md:items-center md:justify-between text-sm text-gray-700">
+            <div className="flex items-center gap-2">
+              <span>Today's traffic performance</span>
+              <span className="px-2 py-1 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-600">
+                12k+
+              </span>
+            </div>
 
-          <div className="flex items-center gap-2 md:justify-end">
-            <span>Today's revenue performance</span>
-            <span className="px-2 py-1 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-600">
-              ₦102K+
-            </span>
+            <div className="flex items-center gap-2 md:justify-end">
+              <span>Today's revenue performance</span>
+              <span className="px-2 py-1 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-600">
+                ₦102K+
+              </span>
+            </div>
           </div>
-        </div>
-
+        )}
       </div>
     </section>
   );
