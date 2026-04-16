@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import emptyPerformanceIcon from "../../../components/icons/pp empty.svg";
 import { useDemoUiStore } from "../../../stores/demo-ui-store";
+import { TrendIndicator } from "../../../components/common/TrendIndicator";
 
 type RangeKey = "12m" | "30d" | "7d" | "24h" | "custom";
 
@@ -156,23 +157,15 @@ export const PlatformPerformanceCard: React.FC = () => {
               </div>
 
               <div className="pt-2">
-                <div className="flex items-center gap-1 text-xs text-emerald-600 font-semibold lg:justify-end">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-                    <polyline points="17 6 23 6 23 12" />
-                  </svg>
-                  0%
+                <div className="lg:justify-end">
+                  <TrendIndicator
+                    value="0%"
+                    isNegative={isEmpty}
+                    size={14}
+                    className="text-xs"
+                  />
                 </div>
+                
 
                 <div className="text-xs text-gray-500">Views in 12 months</div>
               </div>

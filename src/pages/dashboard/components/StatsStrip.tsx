@@ -3,6 +3,7 @@ import listedIcon from "../../../components/icons/check-verified-03.svg";
 import usersIcon from "../../../components/icons/users-03.svg";
 import subscribersIcon from "../../../components/icons/diamond.svg";
 import { useDemoUiStore } from "../../../stores/demo-ui-store";
+import { TrendIndicator } from "../../../components/common/TrendIndicator";
 
 type StatItem = {
   key: string;
@@ -119,25 +120,12 @@ export const StatsStrip: React.FC<StatsStripProps> = ({ stats }) => {
               </div>
 
               {/* Gain row */}
-              <div className="mt-4 flex items-center gap-2 text-sm text-gray-500">
-                <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-                    <polyline points="17 6 23 6 23 12" />
-                  </svg>
-                  {s.change}
-                </span>
-                <span>Gain in 30 days</span>
+              <div className="mt-4 flex items-center gap-2 text-sm text-gray-500">         
+                <TrendIndicator
+                  value={s.change}
+                  isNegative={isEmpty}
+                  size={16}                  
+                />
               </div>
             </div>
           ))}

@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { DashboardLayout } from "./components/layout/DashboardLayout";
 import { LandlordDashboard } from "./pages/dashboard/LandlordDashboard";
+import { ListingsPage } from "./pages/listings/ListingsPage";
+import { ListingDetailsPage } from "./pages/listings/ListingsDetailsPage";
 
 const Page = ({ title }: { title: string }) => (
   <div className="px-14 py-6 text-lg font-semibold">{title}</div>
@@ -16,7 +18,8 @@ export default function App() {
           <Route index element={<LandlordDashboard />} />
 
           {/* Subnav pages */}
-          <Route path="listings" element={<Page title="Listings" />} />
+          <Route path="listings" element={<ListingsPage />} />
+          <Route path="listings/:id" element={<ListingDetailsPage />} />
           <Route path="analytics" element={<Page title="Analytics" />} />
           <Route path="transactions" element={<Page title="Transactions" />} />
           <Route path="users" element={<Page title="User Management" />} />
