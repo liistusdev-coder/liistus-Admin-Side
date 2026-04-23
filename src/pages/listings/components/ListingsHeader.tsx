@@ -11,7 +11,7 @@ export const ListingsHeader: React.FC<ListingsHeaderProps> = ({
   return (
     <div className="flex flex-col gap-4 border-b border-[#EAECF0] py-4 -mx-14 px-14 sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <h1 className="text-[20px] font-medium leading-7 text-[#101828]">
+        <h1 className="text-[28px] font-medium leading-7 text-[#101828]">
           Listings
         </h1>
         <p className="mt-1 text-sm text-[#667085]">

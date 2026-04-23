@@ -3,6 +3,7 @@ import { DashboardLayout } from "./components/layout/DashboardLayout";
 import { LandlordDashboard } from "./pages/dashboard/LandlordDashboard";
 import { ListingsPage } from "./pages/listings/ListingsPage";
 import { ListingDetailsPage } from "./pages/listings/ListingsDetailsPage";
+import { AnalyticsPage } from "./pages/analytics/AnalyticsPage";
 
 const Page = ({ title }: { title: string }) => (
   <div className="px-14 py-6 text-lg font-semibold">{title}</div>
@@ -20,7 +21,7 @@ export default function App() {
           {/* Subnav pages */}
           <Route path="listings" element={<ListingsPage />} />
           <Route path="listings/:id" element={<ListingDetailsPage />} />
-          <Route path="analytics" element={<Page title="Analytics" />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="transactions" element={<Page title="Transactions" />} />
           <Route path="users" element={<Page title="User Management" />} />
           <Route path="support" element={<Page title="Support" />} />

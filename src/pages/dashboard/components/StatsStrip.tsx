@@ -115,7 +115,7 @@ export const StatsStrip: React.FC<StatsStripProps> = ({ stats }) => {
               </div>
 
               {/* Value */}
-              <div className="mt-5 text-gray-900 text-[40px] leading-none font-semibold tracking-[-0.02em]">
+              <div className="mt-5 text-gray-900 text-[28px] leading-none font-semibold tracking-[-0.02em]">
                 {s.value}
               </div>
 
