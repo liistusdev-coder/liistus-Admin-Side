@@ -65,7 +65,7 @@ export const ListingActionModal: React.FC<ListingActionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 px-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-[640px] rounded-[24px] bg-white shadow-[0_24px_64px_rgba(16,24,40,0.18)]">
+      <div className="w-full max-w-[640px] rounded-[24px] bg-white shadow-[0_24px_64px_rgba(16,24,40,0.18)] overflow-hidden">
         <div className="px-6 pt-7 pb-4 sm:px-7 sm:pt-8 sm:pb-5">
           {icon && (
             <div className="mb-6 flex items-center justify-start">

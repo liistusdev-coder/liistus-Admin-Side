@@ -61,8 +61,9 @@ export const WalletCard: React.FC<WalletCardProps> = ({
 
       {/* Content */}
       <div className="relative z-10 px-10 py-6">
+        
         {/* Label */}
-        <div className="flex items-center gap-2 text-white text-xs font-semibold uppercase tracking-[0.18em] mb-3">
+        <div className="flex items-center gap-2 text-white text-xs font-normal uppercase tracking-[0.18em] mb-3">
           <img
             src={walletIcon}
             alt=""

@@ -1,13 +1,14 @@
-import React, { useRef, useState } from "react";
-import { CalendarDays } from "lucide-react";
-import DatePicker from "react-datepicker";
-import "react-datepicker/dist/react-datepicker.css";
+import React, { useRef, useState, useEffect } from "react";
+import calendarIcon from "../../../components/icons/calendar.svg";
+import { DayPicker } from "react-day-picker";
+import "react-day-picker/dist/style.css";
+import { createPortal } from "react-dom";
 
 type RangeKey = "12m" | "30d" | "7d" | "24h";
 
 type ListingsTopControlsProps = {
   onRangeChange?: (range: RangeKey) => void;
-  onSelectDate?: (date: Date | null) => void;
+  onSelectDate?: (date: Date | undefined) => void;
   defaultRange?: RangeKey;
 };
 
@@ -24,29 +25,75 @@ export const ListingsTopControls: React.FC<ListingsTopControlsProps> = ({
   defaultRange = "12m",
 }) => {
   const [activeRange, setActiveRange] = useState<RangeKey>(defaultRange);
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const pickerRef = useRef<DatePicker | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [calendarPos, setCalendarPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0, right: 0 });
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const calendarPortalRef = useRef<HTMLDivElement>(null);
 
   const handleRangeClick = (range: RangeKey) => {
     setActiveRange(range);
     onRangeChange?.(range);
   };
 
-  const handleDateChange = (date: Date | null) => {
+  const handleDateChange = (date: Date | undefined) => {
     setSelectedDate(date);
     onSelectDate?.(date);
-    setIsPickerOpen(false);
+    setShowCalendar(false);
   };
 
-  const formatDate = (date: Date | null) => {
+  const formatDate = (date: Date | undefined) => {
     if (!date) return "Select date";
-    return date.toLocaleDateString("en-GB", {
-      day: "2-digit",
+    return date.toLocaleDateString("en-NG", {
+      day: "numeric",
       month: "short",
       year: "numeric",
     });
   };
+
+  const updateCalendarPos = () => {
+    if (buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      const calendarWidth = 350;
+      const isMobile = window.innerWidth < 1280;
+      if (isMobile) {
+        const centeredLeft = rect.left + rect.width / 2 - calendarWidth / 2;
+        const clampedLeft = Math.max(8, Math.min(centeredLeft + 110, window.innerWidth - calendarWidth - 8));
+        setCalendarPos({ top: rect.bottom + 8, left: clampedLeft, right: undefined });
+      } else {
+        setCalendarPos({ top: rect.bottom + 8, right: window.innerWidth - rect.right, left: undefined });
+      }
+    }
+  };
+
+  // Recalculate position on open, scroll and resize
+  useEffect(() => {
+    if (showCalendar) {
+      updateCalendarPos();
+      window.addEventListener("scroll", updateCalendarPos, true);
+      window.addEventListener("resize", updateCalendarPos);
+    }
+    return () => {
+      window.removeEventListener("scroll", updateCalendarPos, true);
+      window.removeEventListener("resize", updateCalendarPos);
+    };
+  }, [showCalendar]);
+
+  // Close calendar when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      const target = event.target as Node;
+      const clickedButton = buttonRef.current?.contains(target);
+      const clickedPortal = calendarPortalRef.current?.contains(target);
+      if (!clickedButton && !clickedPortal) {
+        setShowCalendar(false);
+      }
+    }
+    if (showCalendar) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showCalendar]);
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -73,28 +120,40 @@ export const ListingsTopControls: React.FC<ListingsTopControlsProps> = ({
         })}
       </div>
 
-      <div className="relative">
-        <button
-          type="button"
-          onClick={() => setIsPickerOpen((prev) => !prev)}
-          className="inline-flex h-11 items-center gap-2 self-start rounded-xl border border-[#D0D5DD] bg-white px-4 text-sm font-medium text-[#344054] transition-colors hover:bg-[#F9FAFB]"
-        >
-          <CalendarDays className="h-4 w-4 text-[#667085]" />
-          {formatDate(selectedDate)}
-        </button>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setShowCalendar((v) => !v)}
+        className="inline-flex h-11 items-center gap-2 self-start rounded-xl border border-[#D0D5DD] bg-white px-4 text-sm font-medium text-[#344054] transition-colors hover:bg-[#F9FAFB]"
+      >
+        <img
+          src={calendarIcon}
+          alt=""
+          aria-hidden="true"
+          className="h-4 w-4 object-contain"
+        />
+        {formatDate(selectedDate)}
+      </button>
 
-        {isPickerOpen && (
-          <div className="absolute right-0 z-50 mt-2">
-            <DatePicker
-              ref={pickerRef}
+      {showCalendar &&
+        createPortal(
+          <div
+            ref={calendarPortalRef}
+            className="fixed z-[9999] rounded-2xl border border-[#EAECF0] bg-white shadow-lg p-3"
+            style={{
+              top: calendarPos.top,
+              ...(calendarPos.left !== undefined ? { left: calendarPos.left } : { right: calendarPos.right }),
+            }}
+          >
+            <DayPicker
+              mode="single"
               selected={selectedDate}
-              onChange={handleDateChange}
-              inline
-              maxDate={new Date()}
+              onSelect={handleDateChange}
+              disabled={{ after: new Date() }}
             />
-          </div>
+          </div>,
+          document.body
         )}
-      </div>
     </div>
   );
 };
