@@ -6,7 +6,9 @@ import pendingIcon from "../../../components/icons/pending approval.svg";
 import rentedIcon from "../../../components/icons/rented.svg";
 import suspendedIcon from "../../../components/icons/suspended.svg";
 
-export type ListingStatus = "approved" | "pending" | "rented" | "suspended";
+import type { ListingStatus } from "../../../utils/listing";
+
+export type { ListingStatus };
 type ListingUnitType = "Entire Unit" | "Shared Unit";
 
 export type ListingItem = {
@@ -17,7 +19,7 @@ export type ListingItem = {
   billingCycle: string;
   status: ListingStatus;
   unitType: ListingUnitType;
-  image: string;
+  image: string | null;
 };
 
 type ListingCardProps = {
@@ -29,6 +31,7 @@ const STATUS_STYLES: Record<ListingStatus, string> = {
   pending: "bg-[#FFFAEB] text-[#B54708]",
   rented: "bg-[#EEF4FF] text-[#3538CD]",
   suspended: "bg-[#FEF3F2] text-[#D92D20]",
+  draft: "bg-[#F2F4F7] text-[#344054]",
 };
 
 const STATUS_LABELS: Record<ListingStatus, string> = {
@@ -36,6 +39,7 @@ const STATUS_LABELS: Record<ListingStatus, string> = {
   pending: "Awaiting approval",
   rented: "Rented",
   suspended: "Suspended",
+  draft: "Draft",
 };
 
 const STATUS_ICONS: Record<ListingStatus, string> = {
@@ -43,6 +47,7 @@ const STATUS_ICONS: Record<ListingStatus, string> = {
   pending: pendingIcon,
   rented: rentedIcon,
   suspended: suspendedIcon,
+  draft: pendingIcon,
 };
 
 export const ListingCard: React.FC<ListingCardProps> = ({ item }) => {
@@ -61,11 +66,15 @@ export const ListingCard: React.FC<ListingCardProps> = ({ item }) => {
       className="cursor-pointer overflow-hidden rounded-[24px] border border-[#EAECF0] bg-white transition-shadow hover:shadow-md"
     >
       <div className="relative h-[220px] w-full overflow-hidden rounded-t-[24px]">
-        <img
-          src={item.image}
-          alt={item.title}
-          className="h-full w-full object-cover"
-        />
+        {item.image ? (
+          <img
+            src={item.image}
+            alt={item.title}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="h-full w-full bg-[#F2F4F7]" aria-hidden="true" />
+        )}
 
         <div className="absolute left-4 top-4">
           <span

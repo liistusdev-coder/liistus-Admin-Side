@@ -3,16 +3,30 @@ import { Outlet } from "react-router-dom";
 import { Topbar } from "./Topbar";
 import { SubNav } from "./SubNav";
 import { useDemoUiStore } from "../../stores/demo-ui-store";
+import { useAuthStore } from "../../stores/authStore";
+import { logoutAdmin } from "../../Queries/authQueries";
+import { fullName } from "../../utils/listing";
 
 export const DashboardLayout = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const emptyStateMode = useDemoUiStore((state) => state.emptyStateMode);
   const cycleEmptyStateMode = useDemoUiStore((state) => state.cycleEmptyStateMode);
+  const admin = useAuthStore((state) => state.user);
 
   return (
     <div className="min-h-screen bg-gray-50 overflow-x-hidden">
       <Topbar
+        user={
+          admin
+            ? {
+                name: fullName(admin),
+                role: "Administrator",
+                initials: `${admin.firstName[0] ?? ""}${admin.lastName[0] ?? ""}`.toUpperCase(),
+              }
+            : undefined
+        }
+        onSignOut={logoutAdmin}
         mobileNavOpen={mobileNavOpen}
         onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
       />

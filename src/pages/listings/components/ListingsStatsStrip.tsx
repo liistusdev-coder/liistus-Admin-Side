@@ -4,14 +4,15 @@ import pendingApprovalIcon from "../../../components/icons/pending approval.svg"
 import approvedIcon from "../../../components/icons/check-verified-03.svg";
 import rentedIcon from "../../../components/icons/rented.svg";
 import suspendedIcon from "../../../components/icons/suspended.svg";
-import { useDemoUiStore } from "../../../stores/demo-ui-store";
 import { TrendIndicator } from "../../../components/common/TrendIndicator";
+import { useAdminListings } from "../../../Queries/listingQueries";
 
 type ListingStatItem = {
   key: string;
   label: string;
   value: string;
-  change: string;
+  /** Trend vs. last period; hidden when unknown. */
+  change?: string;
   icon: string;
 };
 
@@ -19,92 +20,29 @@ type ListingsStatsStripProps = {
   stats?: ListingStatItem[];
 };
 
-const FILLED_STATS: ListingStatItem[] = [
-  {
-    key: "total",
-    label: "TOTAL LISTINGS",
-    value: "107",
-    change: "80%",
-    icon: totalListingsIcon,
-  },
-  {
-    key: "pending",
-    label: "PENDING APPROVAL",
-    value: "24",
-    change: "80%",
-    icon: pendingApprovalIcon,
-  },
-  {
-    key: "approved",
-    label: "APPROVED",
-    value: "56",
-    change: "80%",
-    icon: approvedIcon,
-  },
-  {
-    key: "rented",
-    label: "RENTED",
-    value: "24",
-    change: "80%",
-    icon: rentedIcon,
-  },
-  {
-    key: "suspended",
-    label: "Suspended",
-    value: "8",
-    change: "80%",
-    icon: suspendedIcon,
-  },
-];
-
-const EMPTY_STATS: ListingStatItem[] = [
-  {
-    key: "total",
-    label: "TOTAL LISTINGS",
-    value: "0",
-    change: "0%",
-    icon: totalListingsIcon,
-  },
-  {
-    key: "pending",
-    label: "PENDING APPROVAL",
-    value: "0",
-    change: "0%",
-    icon: pendingApprovalIcon,
-  },
-  {
-    key: "approved",
-    label: "APPROVED",
-    value: "0",
-    change: "0%",
-    icon: approvedIcon,
-  },
-  {
-    key: "rented",
-    label: "RENTED",
-    value: "0",
-    change: "0%",
-    icon: rentedIcon,
-  },
-  {
-    key: "suspended",
-    label: "Suspended",
-    value: "0",
-    change: "0%",
-    icon: suspendedIcon,
-  },
-];
-
 export const ListingsStatsStrip: React.FC<ListingsStatsStripProps> = ({
   stats,
 }) => {
-  const emptyStateMode = useDemoUiStore((state) => state.emptyStateMode);
+  // statusCounts cover every listing regardless of page or filter.
+  const { data } = useAdminListings({ page: 1, limit: 1 });
+  const counts = data?.statusCounts;
+  const show = (n: number | undefined) => (counts ? String(n ?? 0) : "–");
 
-  const sourceItems = stats ?? FILLED_STATS;
-  const realDataIsEmpty = sourceItems.every((item) => item.value === "0");
-  const isEmpty = emptyStateMode ?? realDataIsEmpty;
-
-  const items = isEmpty ? EMPTY_STATS : sourceItems;
+  const items: ListingStatItem[] = stats ?? [
+    {
+      key: "total",
+      label: "TOTAL LISTINGS",
+      value: show(
+        counts &&
+          counts.PENDING_REVIEW + counts.ACTIVE + counts.RENTED + counts.ARCHIVED
+      ),
+      icon: totalListingsIcon,
+    },
+    { key: "pending", label: "PENDING APPROVAL", value: show(counts?.PENDING_REVIEW), icon: pendingApprovalIcon },
+    { key: "approved", label: "APPROVED", value: show(counts?.ACTIVE), icon: approvedIcon },
+    { key: "rented", label: "RENTED", value: show(counts?.RENTED), icon: rentedIcon },
+    { key: "suspended", label: "SUSPENDED", value: show(counts?.ARCHIVED), icon: suspendedIcon },
+  ];
 
   return (
     <section className="w-full">
@@ -138,15 +76,16 @@ export const ListingsStatsStrip: React.FC<ListingsStatsStripProps> = ({
               </div>
 
               {/* Trend row */}
-              <div className="mt-4 flex items-center gap-2">
-                <TrendIndicator
-                  value={item.change}
-                  isNegative={isEmpty}
-                  size={14}
-                  className="text-[12px]"
-                />
-                <span className="text-[12px] text-[#667085]">Gain in 12 months</span>
-              </div>
+              {item.change && (
+                <div className="mt-4 flex items-center gap-2">
+                  <TrendIndicator
+                    value={item.change}
+                    size={14}
+                    className="text-[12px]"
+                  />
+                  <span className="text-[12px] text-[#667085]">Gain in 12 months</span>
+                </div>
+              )}
             </div>
           ))}
         </div>

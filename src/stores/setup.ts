@@ -35,12 +35,14 @@ export function createStore<T extends object>({
         persist(store, {
           name: `${name}-storage`,
           storage: createJSONStorage(() => localStorage),
-          partialize: persistFields
-            ? (state: T & { reset: () => void }) =>
-                Object.fromEntries(
-                  persistFields.map((key) => [key, state[key]])
-                ) as Partial<T & { reset: () => void }>
-            : undefined,
+          // Spread conditionally: an explicit `partialize: undefined` replaces
+          // zustand's default and makes every storage write throw.
+          ...(persistFields && {
+            partialize: (state: T & { reset: () => void }) =>
+              Object.fromEntries(
+                persistFields.map((key) => [key, state[key]])
+              ) as Partial<T & { reset: () => void }>,
+          }),
         }),
         { name, enabled: import.meta.env.DEV }
       )

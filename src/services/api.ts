@@ -5,7 +5,22 @@ import type {
   ApiError,
 } from '../types';
 
-export const API_BASE_URL = 'api.example.com';
+/**
+ * Backend URL, set per mode in `.env.development` / `.env.production`.
+ * To point your dev server somewhere else, put VITE_API_BASE_URL in
+ * `.env.development.local` (gitignored) instead of editing this file.
+ */
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL;
+
+if (!API_BASE_URL) {
+  throw new Error(
+    'VITE_API_BASE_URL is not set. Add it to .env.development or .env.production.'
+  );
+}
+
+/** Statuses the client uses for requests that never got a server response. */
+export const NETWORK_ERROR_STATUS = 0;
+export const TIMEOUT_STATUS = 408;
 
 class ApiClient {
   private baseUrl: string;
@@ -16,10 +31,11 @@ class ApiClient {
 
   private tokenRefreshHandler?: TokenRefreshHandler;
 
-  private isRefreshingToken = false;
-  private pendingRequests: Array<() => void> = [];
+  /** In-flight refresh shared by every request that hit a 401 meanwhile. */
+  private refreshPromise: Promise<string> | null = null;
 
-  private defaultTimeout = 5000; // Default timeout of 5 seconds
+  // Long enough to ride out a cold start on the hosted backend (~10-15s).
+  private defaultTimeout = 30_000;
 
   constructor(baseURL: string) {
     this.baseUrl = baseURL;
@@ -36,9 +52,20 @@ class ApiClient {
   }
 
   clearAuthToken() {
-    const headers = this.defaultHeaders as Record<string, string>;
-    const { ...rest } = headers;
-    this.defaultHeaders = rest;
+    // Remove Authorization header in a type-safe way supporting different HeadersInit shapes
+    if (this.defaultHeaders instanceof Headers) {
+      this.defaultHeaders.delete('Authorization');
+    } else if (Array.isArray(this.defaultHeaders)) {
+      this.defaultHeaders = (this.defaultHeaders as [string, string][])?.filter(
+        ([k]) => k.toLowerCase() !== 'authorization'
+      );
+    } else {
+      this.defaultHeaders = Object.fromEntries(
+        Object.entries(this.defaultHeaders || {}).filter(
+          ([k]) => k.toLowerCase() !== 'authorization'
+        )
+      );
+    }
   }
 
   setHeader(key: string, value: string) {
@@ -114,66 +141,59 @@ class ApiClient {
     );
   }
 
-  private async handleTokenRefresh<T>(
-    error: ApiError,
-    retryRequest: () => Promise<T>
-  ): Promise<T> {
-    if (
-      !this.tokenRefreshHandler ||
-      !this.tokenRefreshHandler.shouldRefresh(error)
-    ) {
-      throw error;
+  /** Auth endpoints answer 401 for bad credentials; refreshing can't help. */
+  private canRefreshFor(endpoint: string, error: ApiError): boolean {
+    return (
+      !!this.tokenRefreshHandler &&
+      !endpoint.startsWith('/auth/') &&
+      this.tokenRefreshHandler.shouldRefresh(error)
+    );
+  }
+
+  /**
+   * Refreshes the access token once, however many requests are waiting on it.
+   * Every waiter gets the same outcome, so a failed refresh rejects them all
+   * instead of leaving queued requests hanging.
+   */
+  private refreshAccessToken(): Promise<string> {
+    if (!this.refreshPromise) {
+      const handler = this.tokenRefreshHandler!;
+      this.refreshPromise = (async () => {
+        try {
+          const token = await handler.refreshToken();
+          this.setAuthToken(token);
+          return token;
+        } catch (error) {
+          handler.onRefreshFailed?.();
+          throw error;
+        } finally {
+          this.refreshPromise = null;
+        }
+      })();
     }
-
-    if (this.isRefreshingToken) {
-      return new Promise<T>((resolve, reject) => {
-        this.pendingRequests.push(async () => {
-          try {
-            const result = await retryRequest();
-            resolve(result);
-          } catch (err) {
-            reject(err);
-          }
-        });
-      });
-    }
-
-    this.isRefreshingToken = true;
-
-    try {
-      const newToken = await this.tokenRefreshHandler.refreshToken();
-      this.setAuthToken(newToken);
-
-      const result = await retryRequest();
-
-      this.pendingRequests.forEach((callback) => callback());
-      this.pendingRequests = [];
-
-      return result;
-    } catch (refreshError) {
-      if (this.tokenRefreshHandler.onRefreshFailed) {
-        this.tokenRefreshHandler.onRefreshFailed();
-      }
-      throw refreshError;
-    } finally {
-      this.isRefreshingToken = false;
-    }
+    return this.refreshPromise;
   }
 
   private async request<T>(
     endpoint: string,
     options: RequestInit = {},
-    timeout?: number
+    timeout?: number,
+    /** True on the single retry after a token refresh; never refresh twice. */
+    isRetryAfterRefresh = false
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
 
-    let config: RequestInit = {
-      headers: {
-        ...this.defaultHeaders,
-        ...(options.headers || {}),
-      },
-      ...options,
+    // Headers are rebuilt on every attempt so a retry picks up a refreshed
+    // token. FormData bodies need the browser to set their own Content-Type.
+    const headers: Record<string, string> = {
+      ...(this.defaultHeaders as Record<string, string>),
+      ...((options.headers as Record<string, string>) || {}),
     };
+    if (options.body instanceof FormData) {
+      delete headers['Content-Type'];
+    }
+
+    let config: RequestInit = { ...options, headers };
 
     config = await this.executeRequestInterceptors(config, url);
 
@@ -189,7 +209,19 @@ class ApiClient {
       clearTimeout(timeoutId);
 
       if (response.ok) {
-        return response.json() as Promise<T>;
+        // 204 No Content (e.g. DELETE /bookings/:id) has no body.
+        if (response.status === 204) {
+          return undefined as unknown as T;
+        }
+        const text = await response.text();
+        if (!text) {
+          return undefined as unknown as T;
+        }
+        try {
+          return JSON.parse(text) as T;
+        } catch {
+          return text as unknown as T;
+        }
       }
 
       const contentType = response.headers.get('Content-Type');
@@ -222,8 +254,8 @@ class ApiClient {
       clearTimeout(timeoutId);
       if ((error as Error).name === 'AbortError') {
         const timeoutError: ApiError = {
-          message: 'Request timed out',
-          statusCode: 408,
+          message: 'The server took too long to respond. Please try again.',
+          statusCode: TIMEOUT_STATUS,
         };
         await this.executeErrorInterceptors(timeoutError);
         throw timeoutError;
@@ -232,17 +264,20 @@ class ApiClient {
       if (error instanceof TypeError && error.message === 'Failed to fetch') {
         const networkError: ApiError = {
           message: 'Network error occurred',
-          statusCode: 0,
+          statusCode: NETWORK_ERROR_STATUS,
           data: null,
         };
         await this.executeErrorInterceptors(networkError);
         throw networkError;
       }
 
-      if (this.isApiError(error)) {
-        return this.handleTokenRefresh(error, () =>
-          this.request<T>(endpoint, options, timeout)
-        );
+      if (
+        this.isApiError(error) &&
+        !isRetryAfterRefresh &&
+        this.canRefreshFor(endpoint, error)
+      ) {
+        await this.refreshAccessToken();
+        return this.request<T>(endpoint, options, timeout, true);
       }
 
       throw error;
@@ -258,7 +293,7 @@ class ApiClient {
     if (params) {
       const queryString = new URLSearchParams(
         Object.entries(params)
-          .filter(([value]) => value !== undefined && value !== null)
+          .filter(([, value]) => value !== undefined && value !== null)
           .map(([key, value]) => [key, String(value)])
       ).toString();
 
@@ -335,14 +370,35 @@ class ApiClient {
       });
     }
 
-    const headers = { ...this.defaultHeaders } as Record<string, string>;
-    delete headers['Content-Type'];
+    return this.request<T>(endpoint, { method: 'POST', body: formData });
+  }
 
-    return this.request<T>(endpoint, {
-      method: 'POST',
-      headers,
-      body: formData,
-    });
+  /**
+   * Uploads several files under the same field name (e.g. `images`).
+   * Uploads take longer than JSON requests, so they get their own timeout.
+   */
+  async uploadFiles<T>(
+    endpoint: string,
+    files: File[],
+    fieldName = 'files',
+    additionalData?: Record<string, unknown>,
+    timeout = 60_000
+  ): Promise<T> {
+    const formData = new FormData();
+
+    files.forEach((file) => formData.append(fieldName, file));
+
+    if (additionalData) {
+      Object.entries(additionalData).forEach(([key, value]) => {
+        formData.append(key, String(value));
+      });
+    }
+
+    return this.request<T>(
+      endpoint,
+      { method: 'POST', body: formData },
+      timeout
+    );
   }
 
   async downloadFile(endpoint: string, filename?: string): Promise<void> {

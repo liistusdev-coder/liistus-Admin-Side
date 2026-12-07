@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import searchIcon from "../../../components/icons/search-sm.svg";
 import allIcon from "../../../components/icons/building-07.svg";
 import pendingIcon from "../../../components/icons/pending approval.svg";
@@ -6,12 +6,36 @@ import approvedIcon from "../../../components/icons/check-verified-03.svg";
 import rentedIcon from "../../../components/icons/rented.svg";
 import suspendedIcon from "../../../components/icons/suspended.svg";
 import emptyStateIcon from "../../../components/icons/listings-es.svg";
-import { ListingCard } from "./ListingsCard";
+import { ListingCard, type ListingItem } from "./ListingsCard";
 import { ListingsPagination } from "./ListingsPagination";
-import { useDemoUiStore } from "../../../stores/demo-ui-store";
-import { LISTINGS } from "../listingsdata";
+import { useAdminListings } from "../../../Queries/listingQueries";
+import type { Listing } from "../../../types";
+import {
+  headlinePrice,
+  listingLocation,
+  listingThumbnail,
+  toBackendStatus,
+  toUiStatus,
+  unitTypeLabel,
+} from "../../../utils/listing";
 
 type ListingStatusFilter = "all" | "pending" | "approved" | "rented" | "suspended";
+
+const PAGE_SIZE = 12;
+
+const toListingItem = (listing: Listing): ListingItem => {
+  const { price, cycle } = headlinePrice(listing);
+  return {
+    id: listing.id,
+    title: listing.title,
+    location: listingLocation(listing),
+    price,
+    billingCycle: cycle,
+    status: toUiStatus(listing.status),
+    unitType: unitTypeLabel(listing.unitType),
+    image: listingThumbnail(listing),
+  };
+};
 
 const STATUS_TABS: {
   key: ListingStatusFilter;
@@ -26,35 +50,29 @@ const STATUS_TABS: {
 ];
 
 export const ListingsContent: React.FC = () => {
-  const emptyStateMode = useDemoUiStore((state) => state.emptyStateMode);
-
   const [activeTab, setActiveTab] = useState<ListingStatusFilter>("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
-  const sourceListings = useMemo(() => {
-    const forceEmpty = emptyStateMode === true;
-    const forceFilled = emptyStateMode === false;
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setCurrentPage(1);
+    }, 350);
+    return () => clearTimeout(id);
+  }, [search]);
 
-    if (forceEmpty) return [];
-    if (forceFilled) return LISTINGS;
-    return LISTINGS;
-  }, [emptyStateMode]);
+  const { data, isLoading, isError, refetch } = useAdminListings({
+    page: currentPage,
+    limit: PAGE_SIZE,
+    search: debouncedSearch,
+    status: activeTab === "all" ? undefined : toBackendStatus[activeTab],
+  });
 
-  const filteredListings = useMemo(() => {
-    const q = search.trim().toLowerCase();
-
-    return sourceListings.filter((item) => {
-      const matchesTab = activeTab === "all" ? true : item.status === activeTab;
-      const matchesSearch = q
-        ? `${item.title} ${item.location}`.toLowerCase().includes(q)
-        : true;
-
-      return matchesTab && matchesSearch;
-    });
-  }, [activeTab, search, sourceListings]);
-
-  const isEmpty = filteredListings.length === 0;
+  const listings = (data?.items ?? []).map(toListingItem);
+  const isEmpty = !isLoading && !isError && listings.length === 0;
+  const isFiltered = activeTab !== "all" || !!debouncedSearch;
 
   return (
     <section className="w-full">
@@ -67,7 +85,10 @@ export const ListingsContent: React.FC = () => {
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => {
+                  setActiveTab(tab.key);
+                  setCurrentPage(1);
+                }}
                 className={[
                   "inline-flex items-center gap-2 border-b-2 pb-3 text-sm font-medium whitespace-nowrap transition-colors",
                   active
@@ -98,7 +119,7 @@ export const ListingsContent: React.FC = () => {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by title or PID"
+              placeholder="Search by title or location"
               className="h-12 w-full rounded-[14px] border border-[#D0D5DD] bg-white pl-11 pr-4 text-sm text-[#101828] outline-none placeholder:text-[#98A2B3] focus:border-[#BDB4FE]"
             />
           </div>
@@ -123,7 +144,22 @@ export const ListingsContent: React.FC = () => {
           </button>
         </div>
 
-        {isEmpty ? (
+        {isLoading ? (
+          <div className="flex min-h-[300px] items-center justify-center text-sm text-[#667085]">
+            Loading listings…
+          </div>
+        ) : isError ? (
+          <div className="flex min-h-[300px] flex-col items-center justify-center gap-3 text-sm text-[#667085]">
+            Couldn't load listings.
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="h-10 rounded-xl border border-[#D0D5DD] px-4 font-semibold text-[#344054] hover:bg-[#F9FAFB]"
+            >
+              Try again
+            </button>
+          </div>
+        ) : isEmpty ? (
           <div className="flex min-h-[300px] flex-col items-center justify-center px-6 py-14">
             <img
               src={emptyStateIcon}
@@ -131,19 +167,20 @@ export const ListingsContent: React.FC = () => {
               className="h-28 w-36 object-contain"
             />
             <p className="mt-5 text-base font-medium text-[#344054]">
-              No listing uploaded yet
+              {isFiltered ? "No listings match this filter" : "No listing uploaded yet"}
             </p>
           </div>
         ) : (
           <div className="px-5 py-5">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
-              {filteredListings.map((item) => (
+              {listings.map((item) => (
                 <ListingCard key={item.id} item={item} />
               ))}
             </div>
 
             <ListingsPagination
               currentPage={currentPage}
+              totalPages={data?.pagination.totalPages ?? 1}
               onPageChange={setCurrentPage}
             />
           </div>

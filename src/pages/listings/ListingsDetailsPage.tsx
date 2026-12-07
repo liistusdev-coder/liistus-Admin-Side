@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import breadcrumbIcon from "../../components/icons/home.svg";
 import pendingStatusIcon from "../../components/icons/pending approval.svg";
@@ -14,16 +14,25 @@ import waterIcon from "../../components/icons/drop.svg";
 import workIcon from "../../components/icons/briefcase.svg";
 import ruleIcon from "../../components/icons/info.svg";
 import moreIcon from "../../components/icons/dotted-icon.svg";
-import thumbnailHouse from "../../assets/images/thumbnail-house.jpg";
-import mainHouse from "../../assets/images/house-2.jpg";
-import galleryOne from "../../assets/images/img-2.jpg";
-import galleryTwo from "../../assets/images/img-3.jpg";
-import galleryThree from "../../assets/images/img-4.jpg";
-import galleryFour from "../../assets/images/img-5.jpg";
-import { LISTINGS } from "./listingsdata";
-import type { ListingStatus } from "./components/ListingsCard";
 import { ListingActionModal } from "./components/ListingsActionModal";
 import locationIcon from "../../components/icons/location.svg";
+import { useAdminListing, useUpdateListingStatus } from "../../Queries/listingQueries";
+import { useToast } from "../../components/common/useToast";
+import type { Listing } from "../../types";
+import {
+  formatDate,
+  formatNaira,
+  formatTime,
+  fullAddress,
+  fullName,
+  headlinePrice,
+  listingLocation,
+  listingThumbnail,
+  pricedPeriods,
+  toUiStatus,
+  unitTypeLabel,
+  type ListingStatus,
+} from "../../utils/listing";
 
 function getActionConfig(status: ListingStatus) {
   switch (status) {
@@ -51,6 +60,7 @@ function getActionConfig(status: ListingStatus) {
 }
 
 const STATUS_TEXT: Record<ListingStatus, string> = {
+  draft: "Draft",
   pending: "Awaiting approval",
   approved: "Approved",
   rented: "Rented",
@@ -58,56 +68,71 @@ const STATUS_TEXT: Record<ListingStatus, string> = {
 };
 
 const STATUS_STYLE: Record<ListingStatus, string> = {
+  draft: "bg-[#F2F4F7] text-[#344054]",
   pending: "bg-[#FFFAEB] text-[#B54708]",
   approved: "bg-[#ECFDF3] text-[#039855]",
   rented: "bg-[#EEF4FF] text-[#3538CD]",
   suspended: "bg-[#FEF3F2] text-[#D92D20]",
 };
 
-const GALLERY_IMAGES = [
-  mainHouse,
-  galleryOne,
-  galleryTwo,
-  galleryThree,
-  galleryFour,
-];
+const DAY_ABBR: Record<string, string> = {
+  Sunday: "Sun",
+  Monday: "Mon",
+  Tuesday: "Tue",
+  Wednesday: "Wed",
+  Thursday: "Thu",
+  Friday: "Fri",
+  Saturday: "Sat",
+};
 
-const PAYMENT_TABS = ["Annually", "Bi-annually", "Monthly"] as const;
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Sat"];
-const WATER_SOURCES = ["Well water", "Borehole", "Compound Tap"];
-const EMPLOYMENT_PREFERENCES = ["9 to 5 workers", "Business owner"];
-const RULES = [
-  "No smoking",
-  "No pets",
-  "No parties or events",
-  "No loud music after 10pm",
-  "No illegal activities",
-  "Must be home before 10pm",
-  "Replacement charge if you lose access key",
-  "No structural changes without landlord's permission",
-];
+const yesNo = (value: boolean) => (value ? "Yes" : "No");
+const listOrDash = (values: string[]) => (values.length ? values.join(", ") : "--");
+
+const PageMessage = ({ children }: { children: React.ReactNode }) => (
+  <div className="px-4 py-8 sm:px-8 lg:px-14">
+    <div className="rounded-2xl border border-[#EAECF0] bg-white p-6">
+      <p className="text-sm text-[#667085]">{children}</p>
+    </div>
+  </div>
+);
 
 export const ListingDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { data: listing, isLoading, error } = useAdminListing(id);
 
-  const listingFromData = useMemo(
-    () => LISTINGS.find((item) => item.id === id),
-    [id]
-  );
+  if (isLoading) return <PageMessage>Loading listing…</PageMessage>;
+  if (!listing) {
+    return (
+      <PageMessage>
+        {error && error.statusCode !== 404 && error.statusCode !== 400
+          ? "Couldn't load this listing. Please try again."
+          : "Listing not found."}
+      </PageMessage>
+    );
+  }
 
-  const [status, setStatus] = useState<ListingStatus>(
-    listingFromData?.status ?? "pending"
-  );
+  return <ListingDetailsView key={listing.id} listing={listing} />;
+};
+
+const ListingDetailsView: React.FC<{ listing: Listing }> = ({ listing }) => {
+  const toast = useToast();
+  const updateStatus = useUpdateListingStatus(listing.id);
+  const status = toUiStatus(listing.status);
+
+  const galleryImages = listing.images.map((image) => image.url);
+  const thumbnail = listingThumbnail(listing);
+  const periods = pricedPeriods(listing);
+  const { price: headline, cycle: headlineCycle } = headlinePrice(listing);
+
   const [activeImage, setActiveImage] = useState<string | null>(null);
   const [hoveredImage, setHoveredImage] = useState<string | null>(null);
-  const [activePaymentTab, setActivePaymentTab] =
-    useState<(typeof PAYMENT_TABS)[number]>("Bi-annually");
+  const [activePaymentTab, setActivePaymentTab] = useState(periods[0]?.label);
+  const payment = periods.find((p) => p.label === activePaymentTab) ?? periods[0];
 
   const [activeModal, setActiveModal] = useState<
     "approve" | "suspend" | "reinstate" | null
   >(null);
   const [suspendReason, setSuspendReason] = useState("");
-  const [savedSuspendReason, setSavedSuspendReason] = useState("");
   const [reinstateReason, setReinstateReason] = useState("");
 
   useEffect(() => {
@@ -131,16 +156,6 @@ export const ListingDetailsPage: React.FC = () => {
     };
   }, [activeModal]);
 
-  if (!listingFromData) {
-    return (
-      <div className="px-4 py-8 sm:px-8 lg:px-14">
-        <div className="rounded-2xl border border-[#EAECF0] bg-white p-6">
-          <p className="text-sm text-[#667085]">Listing not found.</p>
-        </div>
-      </div>
-    );
-  }
-
   const action = getActionConfig(status);
   const isApproved = status === "approved";
   const isSuspended = status === "suspended";
@@ -157,16 +172,21 @@ export const ListingDetailsPage: React.FC = () => {
       ? rentedStatusIcon
       : pendingStatusIcon;
 
-  const approvedDateLabel = hasApprovalHistory ? "03 July, 2025" : "--";
-  const approvedTimeLabel = hasApprovalHistory ? "09:20am" : "";
-  const approvedByLabel = hasApprovalHistory ? "Gbenga Johnson" : "--";
+  // reviewedAt/By record the latest approval or suspension.
+  const hasReview = !!listing.reviewedAt;
+  const approvedDateLabel = hasApprovalHistory && hasReview ? formatDate(listing.reviewedAt) : "--";
+  const approvedTimeLabel = hasApprovalHistory && hasReview ? formatTime(listing.reviewedAt) : "";
+  const approvedByLabel =
+    hasApprovalHistory && listing.reviewedBy ? fullName(listing.reviewedBy) : "--";
 
-  const suspendedDateLabel = isSuspended ? "03 July, 2025" : "--";
-  const suspendedTimeLabel = isSuspended ? "09:20am" : "";
-  const suspendedByLabel = isSuspended ? "Gbenga Johnson" : "--";
+  const suspendedDateLabel = isSuspended && hasReview ? formatDate(listing.reviewedAt) : "--";
+  const suspendedTimeLabel = isSuspended && hasReview ? formatTime(listing.reviewedAt) : "";
+  const suspendedByLabel = isSuspended && listing.reviewedBy ? fullName(listing.reviewedBy) : "--";
+  const savedSuspendReason = isSuspended ? listing.reviewNote ?? "--" : "";
 
-  const rentedByLabel = isRented ? "Bagne Johnson" : "--";
-  const rentedDateLabel = isRented ? "03 July, 2025" : "--";
+  // Tenancy details are not tracked on listings yet.
+  const rentedByLabel = "--";
+  const rentedDateLabel = "--";
 
   const subscriptionLabel = isSubscribed ? "Subscribed" : "Not subscribed";
   const subscriptionBgClass = isSubscribed ? "bg-[#F4F3FF]" : "bg-[#F2F4F7]";
@@ -197,26 +217,33 @@ export const ListingDetailsPage: React.FC = () => {
     setReinstateReason("");
   };
 
-  const handleProceedToApprove = () => {
-    setStatus("approved");
-    setActiveModal(null);
+  const changeStatus = (
+    nextStatus: "ACTIVE" | "ARCHIVED",
+    successTitle: string,
+    reason?: string
+  ) => {
+    if (updateStatus.isPending) return;
+    updateStatus.mutate(
+      { status: nextStatus, reason: reason?.trim() || undefined },
+      {
+        onSuccess: () => {
+          toast.success(successTitle, listing.title);
+          handleCloseModal();
+        },
+      }
+    );
   };
+
+  const handleProceedToApprove = () => changeStatus("ACTIVE", "Listing approved");
 
   const handleProceedToSuspend = () => {
     if (!suspendReason.trim()) return;
-
-    setSavedSuspendReason(suspendReason);
-    setStatus("suspended");
-    setActiveModal(null);
-    setSuspendReason("");
+    changeStatus("ARCHIVED", "Listing suspended", suspendReason);
   };
 
   const handleProceedToReinstate = () => {
     if (!reinstateReason.trim()) return;
-
-    setStatus("approved");
-    setActiveModal(null);
-    setReinstateReason("");
+    changeStatus("ACTIVE", "Listing reinstated", reinstateReason);
   };
 
   return (
@@ -378,7 +405,7 @@ export const ListingDetailsPage: React.FC = () => {
                   <div className="flex items-center justify-between gap-4">
                     <span className="text-base text-[#667085]">Posted by</span>
                     <span className="shrink-0 whitespace-nowrap text-base font-medium text-[#101828]">
-                      Rukayya Danjuma
+                      {fullName(listing.landlord)}
                     </span>
                   </div>
 
@@ -387,9 +414,11 @@ export const ListingDetailsPage: React.FC = () => {
 
                     <div className="flex shrink-0 items-baseline gap-1 whitespace-nowrap">
                       <span className="text-base font-medium text-[#101828]">
-                        03 July, 2025
+                        {formatDate(listing.createdAt)}
                       </span>
-                      <span className="text-xs text-[#98A2B3]">• 09:20am</span>
+                      <span className="text-xs text-[#98A2B3]">
+                        • {formatTime(listing.createdAt)}
+                      </span>
                     </div>
                   </div>
 
@@ -440,15 +469,20 @@ export const ListingDetailsPage: React.FC = () => {
               <div className="flex flex-col gap-6">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
                   <div className="relative h-[250px] w-full max-w-[380px] overflow-hidden rounded-[24px]">
-                    <img
-                      src={thumbnailHouse}
-                      alt="Listing thumbnail"
-                      className="h-full w-full object-cover"
-                    />
+                    {thumbnail ? (
+                      <img
+                        src={thumbnail}
+                        alt="Listing thumbnail"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-[#F2F4F7]" />
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => setActiveImage(thumbnailHouse)}
+                      disabled={!thumbnail}
+                      onClick={() => setActiveImage(thumbnail)}
                       className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-[18px] bg-[#3F3A3A]/80 px-5 py-3 text-[15px] font-medium text-white shadow-sm backdrop-blur-[6px]"
                     >
                       Click to view
@@ -467,16 +501,22 @@ export const ListingDetailsPage: React.FC = () => {
                 </div>
 
                 <div className="overflow-hidden rounded-[20px]">
-                  <img
-                    src={activeImage ?? GALLERY_IMAGES[0]}
-                    alt={listingFromData.title}
-                    className="h-[380px] w-full object-cover"
-                  />
+                  {activeImage ?? galleryImages[0] ? (
+                    <img
+                      src={activeImage ?? galleryImages[0]}
+                      alt={listing.title}
+                      className="h-[380px] w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-[380px] w-full items-center justify-center bg-[#F2F4F7] text-sm text-[#667085]">
+                      No images uploaded
+                    </div>
+                  )}
                 </div>
 
                 <div className="w-full">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:hidden">
-                    {GALLERY_IMAGES.map((image, index) => {
+                    {galleryImages.map((image, index) => {
                       const isActive = activeImage === image;
                       const isHovered = hoveredImage === image;
 
@@ -505,10 +545,10 @@ export const ListingDetailsPage: React.FC = () => {
 
                   <div className="hidden w-full overflow-hidden lg:block">
                     <div className="flex w-max gap-3">
-                      {GALLERY_IMAGES.map((image, index) => {
+                      {galleryImages.map((image, index) => {
                         const isActive = activeImage === image;
                         const isHovered = hoveredImage === image;
-                        const isLast = index === GALLERY_IMAGES.length - 1;
+                        const isLast = index === galleryImages.length - 1;
 
                         return (
                           <button
@@ -542,26 +582,27 @@ export const ListingDetailsPage: React.FC = () => {
                     <div>
                       <p className="text-base text-[#667085]">Title</p>
                       <h3 className="mt-2 text-[20px] font-medium text-[#101828]">
-                        Sayo's Villa
+                        {listing.title}
                       </h3>
                     </div>
 
                     <div className="mt-10">
                       <p className="text-base text-[#667085]">Description</p>
                       <p className="mt-3 max-w-[560px] text-[16px] leading-8 text-[#101828]">
-                        A cushy, unfurnished entire 2 bedroom apartment with
-                        friendly neighbourhood and close proximity to the road.
+                        {listing.description || "--"}
                       </p>
                     </div>
 
                     <div className="mt-10">
                       <p className="text-base text-[#667085]">Location</p>
                       <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                        12 Salvation Rd, Opebi, Ikeja, Lagos State
+                        {fullAddress(listing)}
                       </p>
 
-                      <button
-                        type="button"
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress(listing))}`}
+                        target="_blank"
+                        rel="noreferrer"
                         className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-[#4F46E5]"
                       >
                         <img
@@ -571,13 +612,13 @@ export const ListingDetailsPage: React.FC = () => {
                           className="h-4 w-4 object-contain"
                         />
                         View on map
-                      </button>
+                      </a>
                     </div>
 
                     <div className="mt-10">
                       <p className="text-base text-[#667085]">Landmark</p>
                       <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                        Spar
+                        {listing.landmark || "--"}
                       </p>
                     </div>
 
@@ -585,21 +626,21 @@ export const ListingDetailsPage: React.FC = () => {
                       <div>
                         <p className="text-base text-[#667085]">Locality</p>
                         <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                          Opebi
+                          {listing.locality || "--"}
                         </p>
                       </div>
 
                       <div>
                         <p className="text-base text-[#667085]">Area</p>
                         <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                          Ikeja
+                          {listing.area || "--"}
                         </p>
                       </div>
 
                       <div>
                         <p className="text-base text-[#667085]">State</p>
                         <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                          Lagos
+                          {listing.state || "--"}
                         </p>
                       </div>
                     </div>
@@ -613,30 +654,30 @@ export const ListingDetailsPage: React.FC = () => {
 
                       <div className="mt-10 grid grid-cols-2 gap-y-10">
                         <div>
-                          <p className="text-base text-[#667085]">Listing Status</p>
+                          <p className="text-base text-[#667085]">Furnishing</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            Unfurnished
+                            {listing.furnishingStatus || "--"}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-base text-[#667085]">Listing Type</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            Entire Unit
+                            {unitTypeLabel(listing.unitType)}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-base text-[#667085]">Bedrooms</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            2
+                            {listing.bedrooms}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-base text-[#667085]">Toilets</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            5
+                            {listing.bathrooms}
                           </p>
                         </div>
                       </div>
@@ -655,21 +696,24 @@ export const ListingDetailsPage: React.FC = () => {
                             Minimum hours of electricity per day
                           </p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            20Hrs
+                            {listing.electricityHours ? `${listing.electricityHours}Hrs` : "--"}
                           </p>
                         </div>
 
                         <div>
-                          <p className="text-base text-[#667085]">Water treatment</p>
+                          <p className="text-base text-[#667085]">Water available</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            Yes
+                            {yesNo(listing.waterAvailable)}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-base text-[#667085]">Source of water</p>
                           <div className="mt-3 flex flex-wrap gap-6">
-                            {WATER_SOURCES.map((item) => (
+                            {listing.waterSources.length === 0 && (
+                              <span className="text-[16px] font-medium text-[#101828]">--</span>
+                            )}
+                            {listing.waterSources.map((item) => (
                               <span
                                 key={item}
                                 className="inline-flex items-center gap-2 text-[16px] font-medium text-[#101828]"
@@ -689,39 +733,37 @@ export const ListingDetailsPage: React.FC = () => {
                         <div>
                           <p className="text-base text-[#667085]">Security</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            Yes
+                            {yesNo(listing.security)}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-base text-[#667085]">POP</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            Yes
+                            {yesNo(listing.pop)}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-base text-[#667085]">Other Features</p>
                           <div className="mt-3 space-y-3">
-                            <div className="inline-flex items-center gap-2 text-[16px] font-medium text-[#101828]">
-                              <img
-                                src={featureIcon}
-                                alt=""
-                                aria-hidden="true"
-                                className="h-4 w-4 object-contain"
-                              />
-                              Swimming pool
-                            </div>
-                            <div className="block" />
-                            <div className="inline-flex items-center gap-2 text-[16px] font-medium text-[#101828]">
-                              <img
-                                src={featureIcon}
-                                alt=""
-                                aria-hidden="true"
-                                className="h-4 w-4 object-contain"
-                              />
-                              Serene environment
-                            </div>
+                            {listing.customFeatures.length === 0 && (
+                              <p className="text-[16px] font-medium text-[#101828]">--</p>
+                            )}
+                            {listing.customFeatures.map((feature) => (
+                              <div
+                                key={feature}
+                                className="flex items-center gap-2 text-[16px] font-medium text-[#101828]"
+                              >
+                                <img
+                                  src={featureIcon}
+                                  alt=""
+                                  aria-hidden="true"
+                                  className="h-4 w-4 object-contain"
+                                />
+                                {feature}
+                              </div>
+                            ))}
                           </div>
                         </div>
                       </div>
@@ -738,14 +780,14 @@ export const ListingDetailsPage: React.FC = () => {
                         <div>
                           <p className="text-base text-[#667085]">Marital Preference</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            Engaged & Married
+                            {listOrDash(listing.maritalPreference)}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-base text-[#667085]">Age Preference</p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            25 to 64
+                            {listOrDash(listing.agePreference)}
                           </p>
                         </div>
                       </div>
@@ -753,7 +795,10 @@ export const ListingDetailsPage: React.FC = () => {
                       <div className="mt-10">
                         <p className="text-base text-[#667085]">Employment Preference</p>
                         <div className="mt-3 flex flex-wrap gap-6">
-                          {EMPLOYMENT_PREFERENCES.map((item) => (
+                          {listing.employmentPreference.length === 0 && (
+                            <span className="text-[16px] font-medium text-[#101828]">--</span>
+                          )}
+                          {listing.employmentPreference.map((item) => (
                             <span
                               key={item}
                               className="inline-flex items-center gap-2 text-[16px] font-medium text-[#101828]"
@@ -773,7 +818,10 @@ export const ListingDetailsPage: React.FC = () => {
                       <div className="mt-10">
                         <p className="text-base text-[#667085]">Rules</p>
                         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-4">
-                          {RULES.map((rule) => (
+                          {[...listing.otherRules, ...listing.customRules].length === 0 && (
+                            <span className="text-[16px] font-medium text-[#101828]">--</span>
+                          )}
+                          {[...listing.otherRules, ...listing.customRules].map((rule) => (
                             <span
                               key={rule}
                               className="inline-flex items-center gap-2 text-[16px] font-medium text-[#101828]"
@@ -794,22 +842,30 @@ export const ListingDetailsPage: React.FC = () => {
 
                   <aside className="h-fit overflow-hidden rounded-[24px] border border-[#D0D5DD] bg-[#F9FAFB]">
                     <div className="border-b border-[#EAECF0] p-4">
-                      <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-[#D0D5DD] bg-white">
-                        {PAYMENT_TABS.map((tab) => {
-                          const isActive = activePaymentTab === tab;
+                      <div
+                        className="grid overflow-hidden rounded-xl border border-[#D0D5DD] bg-white"
+                        style={{ gridTemplateColumns: `repeat(${Math.max(periods.length, 1)}, minmax(0, 1fr))` }}
+                      >
+                        {periods.length === 0 && (
+                          <span className="flex h-11 items-center justify-center text-sm text-[#667085]">
+                            No pricing set
+                          </span>
+                        )}
+                        {periods.map((period, index) => {
+                          const isActive = payment?.label === period.label;
 
                           return (
                             <button
-                              key={tab}
+                              key={period.label}
                               type="button"
-                              onClick={() => setActivePaymentTab(tab)}
+                              onClick={() => setActivePaymentTab(period.label)}
                               className={`h-11 text-sm font-medium ${
                                 isActive
                                   ? "bg-[#F2F4F7] text-[#344054]"
                                   : "text-[#344054]"
-                              } ${tab !== PAYMENT_TABS[2] ? "border-r border-[#D0D5DD]" : ""}`}
+                              } ${index !== periods.length - 1 ? "border-r border-[#D0D5DD]" : ""}`}
                             >
-                              {tab}
+                              {period.label}
                             </button>
                           );
                         })}
@@ -825,27 +881,27 @@ export const ListingDetailsPage: React.FC = () => {
                         <div className="flex items-center justify-between gap-4">
                           <span className="text-base text-[#667085]">Rent</span>
                           <span className="text-[16px] font-semibold text-[#101828]">
-                            ₦1,200,000
+                            {formatNaira(payment ? listing[payment.rent] : 0)}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-4">
-                          <span className="text-base text-[#667085]">Rent Charge</span>
+                          <span className="text-base text-[#667085]">Service Charge</span>
                           <span className="text-[16px] font-semibold text-[#101828]">
-                            ₦0
+                            {formatNaira(payment ? listing[payment.service] : 0)}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-4">
                           <span className="text-base text-[#667085]">Security Fee</span>
                           <span className="text-[16px] font-semibold text-[#101828]">
-                            ₦180,000
+                            {formatNaira(payment ? listing[payment.deposit] : 0)}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-4">
                           <span className="inline-flex items-center gap-1.5 text-base text-[#667085]">
-                            Agent/Legal Fee
+                            Legal Fee
                             <img
                               src={infoIcon}
                               alt=""
@@ -854,7 +910,7 @@ export const ListingDetailsPage: React.FC = () => {
                             />
                           </span>
                           <span className="text-[16px] font-semibold text-[#101828]">
-                            ₦150,000
+                            {formatNaira(listing.legalFee)}
                           </span>
                         </div>
 
@@ -869,7 +925,7 @@ export const ListingDetailsPage: React.FC = () => {
                             />
                           </span>
                           <span className="text-[16px] font-semibold text-[#101828]">
-                            ₦100,000
+                            {formatNaira(listing.agencyFee)}
                           </span>
                         </div>
                       </div>
@@ -881,7 +937,15 @@ export const ListingDetailsPage: React.FC = () => {
                           Total
                         </span>
                         <span className="text-[18px] font-semibold text-[#101828]">
-                          ₦1,630,000
+                          {formatNaira(
+                            (payment
+                              ? listing[payment.rent] +
+                                listing[payment.service] +
+                                listing[payment.deposit]
+                              : 0) +
+                              listing.legalFee +
+                              listing.agencyFee
+                          )}
                         </span>
                       </div>
 
@@ -892,7 +956,9 @@ export const ListingDetailsPage: React.FC = () => {
                           Period Rent Starts after Payment
                         </p>
                         <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                          2 days
+                          {listing.rentStartDays != null
+                            ? `${listing.rentStartDays} day${listing.rentStartDays === 1 ? "" : "s"}`
+                            : "--"}
                         </p>
                       </div>
 
@@ -908,7 +974,9 @@ export const ListingDetailsPage: React.FC = () => {
                             Listing Start Availability
                           </p>
                           <p className="mt-3 text-[16px] font-medium text-[#101828]">
-                            09/11/2025
+                            {listing.availableFrom
+                              ? new Date(listing.availableFrom).toLocaleDateString("en-GB", { timeZone: "UTC" })
+                              : "--"}
                           </p>
                         </div>
 
@@ -918,12 +986,15 @@ export const ListingDetailsPage: React.FC = () => {
                           </p>
 
                           <div className="mt-4 grid grid-cols-6 gap-2">
-                            {DAYS.map((day) => (
+                            {listing.viewingDays.length === 0 && (
+                              <span className="col-span-6 text-sm text-[#667085]">--</span>
+                            )}
+                            {listing.viewingDays.map((day) => (
                               <span
                                 key={day}
                                 className="inline-flex h-9 items-center justify-center rounded-lg border border-[#D0D5DD] bg-white text-sm font-medium text-[#344054]"
                               >
-                                {day}
+                                {DAY_ABBR[day] ?? day}
                               </span>
                             ))}
                           </div>
@@ -942,7 +1013,8 @@ export const ListingDetailsPage: React.FC = () => {
         open={activeModal === "approve"}
         title="Approve listing"
         description="You are about approving this listing, do you wish to proceed?"
-        confirmText="Proceed to approve"
+        confirmText={updateStatus.isPending ? "Approving…" : "Proceed to approve"}
+        confirmDisabled={updateStatus.isPending}
         onClose={handleCloseModal}
         onConfirm={handleProceedToApprove}
         confirmButtonClassName="bg-[#4F46E5] text-white hover:opacity-90"
@@ -954,16 +1026,16 @@ export const ListingDetailsPage: React.FC = () => {
         open={activeModal === "suspend"}
         title="Suspend listing"
         description="Please proceed to state the reason for the suspension of property"
-        confirmText="Suspend listing"
+        confirmText={updateStatus.isPending ? "Suspending…" : "Suspend listing"}
         onClose={handleCloseModal}
         onConfirm={handleProceedToSuspend}
         confirmButtonClassName="bg-[#4F46E5] text-white hover:opacity-90"
         showListingSummary
-        listingTitle={listingFromData.title}
-        listingLocation={listingFromData.location}
-        listingPrice={listingFromData.price}
-        listingBillingCycle={listingFromData.billingCycle}
-        listingUnitType={listingFromData.unitType}
+        listingTitle={listing.title}
+        listingLocation={listingLocation(listing)}
+        listingPrice={headline}
+        listingBillingCycle={headlineCycle}
+        listingUnitType={unitTypeLabel(listing.unitType)}
         locationIcon={locationIcon}
         showTextarea
         textareaLabel="Reason for suspending listing"
@@ -971,7 +1043,7 @@ export const ListingDetailsPage: React.FC = () => {
         textareaValue={suspendReason}
         onTextareaChange={setSuspendReason}
         textareaRequired
-        confirmDisabled={!suspendReason.trim()}
+        confirmDisabled={!suspendReason.trim() || updateStatus.isPending}
         contentWrapperClassName="border-t border-[#EAECF0] bg-[#F9FAFB] px-4 pb-4 pt-4 sm:px-5 sm:pb-5 sm:pt-4"
         summaryCardClassName="rounded-[20px] bg-white p-5"
         textareaClassName="mt-3 h-[180px] w-full resize-none rounded-[16px] border border-[#D0D5DD] bg-[#F2F4F7] px-5 py-5 text-[16px] leading-10 text-[#101828] outline-none placeholder:text-[#98A2B3] focus:border-[#BDB4FE]"
@@ -981,7 +1053,7 @@ export const ListingDetailsPage: React.FC = () => {
         open={activeModal === "reinstate"}
         title="Reinstate listing"
         description="Please input a reinstate message then proceed to click the proceed to reinstate button to confirm action."
-        confirmText="Proceed to reinstate"
+        confirmText={updateStatus.isPending ? "Reinstating…" : "Proceed to reinstate"}
         onClose={handleCloseModal}
         onConfirm={handleProceedToReinstate}
         confirmButtonClassName="bg-[#4F46E5] text-white hover:opacity-90"
@@ -991,7 +1063,7 @@ export const ListingDetailsPage: React.FC = () => {
         textareaValue={reinstateReason}
         onTextareaChange={setReinstateReason}
         textareaRequired
-        confirmDisabled={!reinstateReason.trim()}
+        confirmDisabled={!reinstateReason.trim() || updateStatus.isPending}
         contentWrapperClassName="border-t border-[#EAECF0] bg-[#F9FAFB] px-4 pb-4 pt-4 sm:px-5 sm:pb-5 sm:pt-4"
         summaryCardClassName="rounded-[20px] bg-white p-5"
         textareaClassName="mt-3 h-[180px] w-full resize-none rounded-[16px] border border-[#D0D5DD] bg-[#F2F4F7] px-5 py-5 text-[16px] leading-10 text-[#101828] outline-none placeholder:text-[#98A2B3] focus:border-[#BDB4FE]"

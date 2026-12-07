@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { Toast } from './Toast';
 import { ToastContext } from './ToastContext';
 import type { ToastItem, ToastOptions } from './ToastContext';
@@ -45,8 +45,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
+  // Stable value: consumers (e.g. the QueryClient) must not reset per toast.
+  const value = useMemo(
+    () => ({ showToast, success, error, warning, info }),
+    [showToast, success, error, warning, info]
+  );
+
   return (
-    <ToastContext.Provider value={{ showToast, success, error, warning, info }}>
+    <ToastContext.Provider value={value}>
       {children}
       {toasts.map((toast) => (
         <Toast

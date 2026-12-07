@@ -5,6 +5,8 @@ import { ListingsPage } from "./pages/listings/ListingsPage";
 import { ListingDetailsPage } from "./pages/listings/ListingsDetailsPage";
 import { AnalyticsPage } from "./pages/analytics/AnalyticsPage";
 import { TransactionsPage } from "./pages/transactions/TransactionsPage";
+import { AdminLogin } from "./pages/auth/AdminLogin";
+import { RequireAdmin } from "./components/auth/RequireAdmin";
 
 const Page = ({ title }: { title: string }) => (
   <div className="px-14 py-6 text-lg font-semibold">{title}</div>
@@ -14,7 +16,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Admin layout */}
+        <Route path="/login" element={<AdminLogin />} />
+
+        {/* Admin layout (admins only) */}
+        <Route element={<RequireAdmin />}>
         <Route path="/admin" element={<DashboardLayout />}>
           {/* Default /admin */}
           <Route index element={<LandlordDashboard />} />
@@ -27,6 +32,7 @@ export default function App() {
           <Route path="users" element={<Page title="User Management" />} />
           <Route path="support" element={<Page title="Support" />} />
           <Route path="announcement" element={<Page title="Announcement" />} />
+        </Route>
         </Route>
 
         {/* Redirect root */}
