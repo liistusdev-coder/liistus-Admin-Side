@@ -196,7 +196,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               {menuOpen && (
                 <ul
                   role="menu"
-                  className="absolute right-0 mt-2 w-44 bg-white border border-gray-100 rounded-xl shadow-xl py-1 z-50"
+                  className="absolute right-0 mt-2 w-44 max-w-[calc(100vw-2rem)] bg-white border border-gray-100 rounded-xl shadow-xl py-1 z-50 dropdown-slide-down"
                 >
                   {MENU_ITEMS.map((item) => (
                     <li key={item} role="none">

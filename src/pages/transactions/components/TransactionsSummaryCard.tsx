@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState } from "react";
 import eyeIcon from "../../../components/icons/eye.svg";
 import walletIcon from "../../../components/icons/wallet-02.svg";
 import calendarIcon from "../../../components/icons/calendar.svg";
@@ -8,6 +8,7 @@ import { Button } from "../../../components/common/Button";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { createPortal } from "react-dom";
+import { useAnchoredPanel } from "../../../components/common/useAnchoredPanel";
 
 type TransactionsSummaryCardProps = {
   label?: string;
@@ -31,9 +32,6 @@ export const TransactionsSummaryCard: React.FC<TransactionsSummaryCardProps> = (
   const [hidden, setHidden] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
-  const [calendarPos, setCalendarPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0, right: 0 });
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const calendarPortalRef = useRef<HTMLDivElement>(null);
 
   const emptyStateMode = useDemoUiStore((state) => state.emptyStateMode);
 
@@ -47,49 +45,13 @@ export const TransactionsSummaryCard: React.FC<TransactionsSummaryCardProps> = (
   const main = useMemo(() => formatNairaInt(displayAmount), [displayAmount]);
   const dec = String(displayDecimals).padStart(2, "0");
 
-  const updateCalendarPos = () => {
-    if (buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      const calendarWidth = 300;
-      const isMobile = window.innerWidth < 1024;
-      if (isMobile) {
-        const centeredLeft = rect.left + rect.width / 2 - calendarWidth / 2;
-        const clampedLeft = Math.max(8, Math.min(centeredLeft + 60, window.innerWidth - calendarWidth - 8));
-        setCalendarPos({ top: rect.bottom + 8, left: clampedLeft, right: undefined });
-      } else {
-        setCalendarPos({ top: rect.bottom + 8, right: window.innerWidth - rect.right, left: undefined });
-      }
-    }
-  };
-
-  // Recalculate position on open and on scroll/resize
-  useEffect(() => {
-    if (showCalendar) {
-      updateCalendarPos();
-      window.addEventListener("scroll", updateCalendarPos, true);
-      window.addEventListener("resize", updateCalendarPos);
-    }
-    return () => {
-      window.removeEventListener("scroll", updateCalendarPos, true);
-      window.removeEventListener("resize", updateCalendarPos);
-    };
-  }, [showCalendar]);
-
-  // Close calendar when clicking outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target as Node;
-      const clickedButton = buttonRef.current?.contains(target);
-      const clickedPortal = calendarPortalRef.current?.contains(target);
-      if (!clickedButton && !clickedPortal) {
-        setShowCalendar(false);
-      }
-    }
-    if (showCalendar) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showCalendar]);
+  const { triggerRef, panelRef, position } = useAnchoredPanel({
+    open: showCalendar,
+    onDismiss: () => setShowCalendar(false),
+    desiredHeight: 380,
+    maxHeight: 380,
+    minWidth: 320,
+  });
 
   const topoPattern = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='160'%3E%3Cpath d='M-50,120 C50,100 100,140 200,110 C300,80 350,130 450,100 C550,70 600,120 700,90 C800,60 850,110 950,80' fill='none' stroke='%23ffffff08' stroke-width='18'/%3E%3Cpath d='M-50,100 C30,75 120,115 220,85 C320,55 370,105 470,75 C570,45 620,95 720,65 C820,35 870,85 970,55' fill='none' stroke='%23ffffff07' stroke-width='16'/%3E%3Cpath d='M-50,80 C40,55 110,90 210,65 C310,40 380,85 480,55 C580,25 630,75 730,45 C830,15 880,60 980,30' fill='none' stroke='%23ffffff09' stroke-width='14'/%3E%3Cpath d='M-50,140 C70,120 130,155 230,130 C330,105 390,145 490,120 C590,95 650,135 750,110 C850,85 900,125 1000,100' fill='none' stroke='%23ffffff06' stroke-width='20'/%3E%3Cpath d='M-50,60 C60,40 140,70 240,45 C340,20 400,65 500,35 C600,5 660,55 760,25 C860,-5 910,40 1010,10' fill='none' stroke='%23ffffff08' stroke-width='12'/%3E%3Cpath d='M-50,155 C80,138 150,165 250,145 C350,125 410,158 510,138 C610,118 670,150 770,130 C870,110 920,142 1020,122' fill='none' stroke='%23ffffff05' stroke-width='22'/%3E%3Cpath d='M-50,35 C70,18 150,48 250,22 C350,-4 410,42 510,12 C610,-18 670,32 770,2 C870,-28 920,18 1020,-12' fill='none' stroke='%23ffffff07' stroke-width='10'/%3E%3Cpath d='M100,160 C150,130 180,155 250,125 C320,95 360,140 440,108 C520,76 570,125 660,95 C750,65 800,110 900,80' fill='none' stroke='%23ffffff06' stroke-width='15'/%3E%3C/svg%3E")`;
 
@@ -160,7 +122,7 @@ export const TransactionsSummaryCard: React.FC<TransactionsSummaryCardProps> = (
 
         <div className="lg:pt-3">
           <Button
-            ref={buttonRef}
+            ref={triggerRef}
             type="button"
             onClick={() => setShowCalendar((v) => !v)}
             color="tertiary"
@@ -173,7 +135,7 @@ export const TransactionsSummaryCard: React.FC<TransactionsSummaryCardProps> = (
                 className="h-4 w-4 object-contain"
               />
             }
-            className="border-none bg-white px-5 text-sm font-semibold text-[#344054] hover:bg-[#F9FAFB]"
+            className="w-full justify-center border-none bg-white px-5 text-sm font-semibold text-[#344054] hover:bg-[#F9FAFB] lg:w-auto"
           >
             {selectedDate
               ? selectedDate.toLocaleDateString("en-NG", {
@@ -187,13 +149,17 @@ export const TransactionsSummaryCard: React.FC<TransactionsSummaryCardProps> = (
       </div>
 
       {showCalendar &&
+        position &&
         createPortal(
           <div
-            ref={calendarPortalRef}
-            className="fixed z-[9999] rounded-2xl border border-[#EAECF0] bg-white shadow-lg p-3"
+            ref={panelRef}
+            className="admin-calendar fixed z-[9999] overflow-y-auto overscroll-contain rounded-2xl border border-[#EAECF0] bg-white p-2 shadow-lg sm:p-3"
             style={{
-              top: calendarPos.top,
-              ...(calendarPos.left !== undefined ? { left: calendarPos.left } : { right: calendarPos.right }),
+              top: position.top,
+              bottom: position.bottom,
+              left: position.left,
+              width: position.width,
+              maxHeight: position.maxHeight,
             }}
           >
             <DayPicker

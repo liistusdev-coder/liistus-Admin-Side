@@ -8,6 +8,7 @@ import suspendedIcon from "../../../components/icons/suspended.svg";
 import emptyStateIcon from "../../../components/icons/listings-es.svg";
 import { ListingCard, type ListingItem } from "./ListingsCard";
 import { ListingsPagination } from "./ListingsPagination";
+import { Select } from "../../../components/common/Select";
 import { useAdminListings } from "../../../Queries/listingQueries";
 import type { Listing } from "../../../types";
 import {
@@ -22,6 +23,27 @@ import {
 type ListingStatusFilter = "all" | "pending" | "approved" | "rented" | "suspended";
 
 const PAGE_SIZE = 12;
+
+const TYPE_OPTIONS = [
+  { label: "All types", value: "all" },
+  { label: "Entire Unit", value: "ENTIRE" },
+  { label: "Shared Unit", value: "SHARED" },
+];
+
+const PRICE_OPTIONS = [
+  { label: "Any price", value: "any" },
+  { label: "Under ₦500,000", value: "under-500k" },
+  { label: "₦500,000 - ₦1,000,000", value: "500k-1m" },
+  { label: "Above ₦1,000,000", value: "above-1m" },
+];
+
+const BED_OPTIONS = [
+  { label: "Any", value: "any" },
+  { label: "1", value: "1" },
+  { label: "2", value: "2" },
+  { label: "3", value: "3" },
+  { label: "4+", value: "4+" },
+];
 
 const toListingItem = (listing: Listing): ListingItem => {
   const { price, cycle } = headlinePrice(listing);
@@ -53,6 +75,9 @@ export const ListingsContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ListingStatusFilter>("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [priceFilter, setPriceFilter] = useState("");
+  const [bedFilter, setBedFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
@@ -108,8 +133,8 @@ export const ListingsContent: React.FC = () => {
           })}
         </div>
 
-        <div className="flex flex-col gap-3 border-b border-[#EAECF0] px-5 py-4 xl:flex-row xl:items-center">
-          <div className="relative w-full xl:max-w-[340px]">
+        <div className="grid grid-cols-1 gap-3 border-b border-[#EAECF0] px-4 py-4 sm:grid-cols-2 sm:px-5 xl:flex xl:flex-row xl:items-center">
+          <div className="relative w-full sm:col-span-2 xl:max-w-[340px] xl:flex-1">
             <img
               src={searchIcon}
               alt=""
@@ -124,21 +149,36 @@ export const ListingsContent: React.FC = () => {
             />
           </div>
 
-          <select className="h-12 rounded-[14px] border border-[#D0D5DD] bg-white px-4 text-sm text-[#667085] outline-none xl:min-w-[230px]">
-            <option>Type</option>
-          </select>
+          <Select
+            aria-label="Filter by type"
+            placeholder="Type"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={TYPE_OPTIONS}
+            containerClassName="w-full xl:w-[230px] xl:shrink-0"
+          />
 
-          <select className="h-12 rounded-[14px] border border-[#D0D5DD] bg-white px-4 text-sm text-[#667085] outline-none xl:min-w-[230px]">
-            <option>Price range</option>
-          </select>
+          <Select
+            aria-label="Filter by price range"
+            placeholder="Price range"
+            value={priceFilter}
+            onChange={setPriceFilter}
+            options={PRICE_OPTIONS}
+            containerClassName="w-full xl:w-[230px] xl:shrink-0"
+          />
 
-          <select className="h-12 rounded-[14px] border border-[#D0D5DD] bg-white px-4 text-sm text-[#667085] outline-none xl:min-w-[230px]">
-            <option>Bed count</option>
-          </select>
+          <Select
+            aria-label="Filter by bed count"
+            placeholder="Bed count"
+            value={bedFilter}
+            onChange={setBedFilter}
+            options={BED_OPTIONS}
+            containerClassName="w-full xl:w-[230px] xl:shrink-0"
+          />
 
           <button
             type="button"
-            className="inline-flex h-12 items-center justify-center rounded-[14px] bg-[#98A2B3] px-4 text-sm font-semibold text-white hover:opacity-90"
+            className="inline-flex h-12 w-full items-center justify-center rounded-[14px] bg-[#98A2B3] px-4 text-sm font-semibold text-white hover:opacity-90 xl:w-auto"
           >
             Filter
           </button>

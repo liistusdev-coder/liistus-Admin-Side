@@ -1,8 +1,9 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useState } from "react";
 import calendarIcon from "../../../components/icons/calendar.svg";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { createPortal } from "react-dom";
+import { useAnchoredPanel } from "../../../components/common/useAnchoredPanel";
 
 type RangeKey = "12m" | "30d" | "7d" | "24h";
 
@@ -27,9 +28,6 @@ export const ListingsTopControls: React.FC<ListingsTopControlsProps> = ({
   const [activeRange, setActiveRange] = useState<RangeKey>(defaultRange);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const [showCalendar, setShowCalendar] = useState(false);
-  const [calendarPos, setCalendarPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0, right: 0 });
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const calendarPortalRef = useRef<HTMLDivElement>(null);
 
   const handleRangeClick = (range: RangeKey) => {
     setActiveRange(range);
@@ -51,53 +49,17 @@ export const ListingsTopControls: React.FC<ListingsTopControlsProps> = ({
     });
   };
 
-  const updateCalendarPos = () => {
-    if (buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      const calendarWidth = 350;
-      const isMobile = window.innerWidth < 1280;
-      if (isMobile) {
-        const centeredLeft = rect.left + rect.width / 2 - calendarWidth / 2;
-        const clampedLeft = Math.max(8, Math.min(centeredLeft + 110, window.innerWidth - calendarWidth - 8));
-        setCalendarPos({ top: rect.bottom + 8, left: clampedLeft, right: undefined });
-      } else {
-        setCalendarPos({ top: rect.bottom + 8, right: window.innerWidth - rect.right, left: undefined });
-      }
-    }
-  };
-
-  // Recalculate position on open, scroll and resize
-  useEffect(() => {
-    if (showCalendar) {
-      updateCalendarPos();
-      window.addEventListener("scroll", updateCalendarPos, true);
-      window.addEventListener("resize", updateCalendarPos);
-    }
-    return () => {
-      window.removeEventListener("scroll", updateCalendarPos, true);
-      window.removeEventListener("resize", updateCalendarPos);
-    };
-  }, [showCalendar]);
-
-  // Close calendar when clicking outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target as Node;
-      const clickedButton = buttonRef.current?.contains(target);
-      const clickedPortal = calendarPortalRef.current?.contains(target);
-      if (!clickedButton && !clickedPortal) {
-        setShowCalendar(false);
-      }
-    }
-    if (showCalendar) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showCalendar]);
+  const { triggerRef, panelRef, position } = useAnchoredPanel({
+    open: showCalendar,
+    onDismiss: () => setShowCalendar(false),
+    desiredHeight: 380,
+    maxHeight: 380,
+    minWidth: 320,
+  });
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="inline-flex w-fit flex-wrap items-center overflow-hidden rounded-xl border border-[#D0D5DD] bg-white">
+      <div className="grid w-full grid-cols-2 overflow-hidden rounded-xl border border-[#D0D5DD] bg-white sm:inline-flex sm:w-fit sm:flex-wrap">
         {RANGES.map((item, index) => {
           const isActive = item.key === activeRange;
 
@@ -107,8 +69,10 @@ export const ListingsTopControls: React.FC<ListingsTopControlsProps> = ({
               type="button"
               onClick={() => handleRangeClick(item.key)}
               className={[
-                "h-11 px-4 text-sm font-medium transition-colors",
-                index !== 0 ? "border-l border-[#D0D5DD]" : "",
+                "h-11 px-3 text-sm font-medium transition-colors sm:px-4",
+                index % 2 === 1 ? "border-l border-[#D0D5DD]" : "",
+                index !== 0 ? "sm:border-l sm:border-[#D0D5DD]" : "",
+                index >= 2 ? "border-t border-[#D0D5DD] sm:border-t-0" : "",
                 isActive
                   ? "bg-[#F9FAFB] text-[#344054]"
                   : "bg-white text-[#667085] hover:bg-[#F9FAFB] hover:text-[#344054]",
@@ -121,10 +85,10 @@ export const ListingsTopControls: React.FC<ListingsTopControlsProps> = ({
       </div>
 
       <button
-        ref={buttonRef}
+        ref={triggerRef}
         type="button"
         onClick={() => setShowCalendar((v) => !v)}
-        className="inline-flex h-11 items-center gap-2 self-start rounded-xl border border-[#D0D5DD] bg-white px-4 text-sm font-medium text-[#344054] transition-colors hover:bg-[#F9FAFB]"
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#D0D5DD] bg-white px-4 text-sm font-medium text-[#344054] transition-colors hover:bg-[#F9FAFB] sm:w-auto sm:self-auto"
       >
         <img
           src={calendarIcon}
@@ -136,13 +100,17 @@ export const ListingsTopControls: React.FC<ListingsTopControlsProps> = ({
       </button>
 
       {showCalendar &&
+        position &&
         createPortal(
           <div
-            ref={calendarPortalRef}
-            className="fixed z-[9999] rounded-2xl border border-[#EAECF0] bg-white shadow-lg p-3"
+            ref={panelRef}
+            className="admin-calendar fixed z-[9999] overflow-y-auto overscroll-contain rounded-2xl border border-[#EAECF0] bg-white p-2 shadow-lg sm:p-3"
             style={{
-              top: calendarPos.top,
-              ...(calendarPos.left !== undefined ? { left: calendarPos.left } : { right: calendarPos.right }),
+              top: position.top,
+              bottom: position.bottom,
+              left: position.left,
+              width: position.width,
+              maxHeight: position.maxHeight,
             }}
           >
             <DayPicker
